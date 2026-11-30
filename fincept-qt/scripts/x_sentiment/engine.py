@@ -46,7 +46,9 @@ HORIZONS: tuple[str, ...] = ("4h", "1d")
 WINDOWS: dict[str, timedelta] = {"4h": timedelta(hours=4), "1d": timedelta(hours=24)}
 CONF_DIVISOR: dict[str, int] = {"4h": 30, "1d": 180}
 MIN_CLASSIFIED = 5
-MAX_PENDING_AGE = timedelta(hours=24)
+MIN_CLASSIFIED_TIMELINE = 1
+MAX_PENDING_AGE = timedelta(days=7)
+TIMELINE_LOOKBACK = timedelta(days=7)
 STALE_AFTER = timedelta(minutes=45)
 EXCLUDE_FLAG_THRESHOLD = 0.15
 STANCES = frozenset({"bull", "bear", "neutral"})
@@ -64,7 +66,16 @@ VENUE_OUTCOMES = frozenset({
 
 _URL_RE = re.compile(r"https?://\S+", re.IGNORECASE)
 
-DEFAULT_TIMELINE_ACCOUNTS: tuple[str, ...] = ("jvisserlabs",)
+DEFAULT_TIMELINE_ACCOUNTS: tuple[str, ...] = (
+    "unusual_whales",
+    "KobeissiLetter",
+    "WatcherGuru",
+    "DeItaone",
+    "FirstSquawk",
+    "zerohedge",
+    "Cointelegraph",
+    "jvisserlabs",
+)
 
 STANCE_SYSTEM = (
     "You label financial posts from X.com with stance per named asset. "
@@ -94,13 +105,24 @@ def _is_link_only(text: str) -> bool:
     return len(stripped) == 0
 
 
+def _retrying_fetch(url: str) -> tuple[int, bytes]:
+    """Retry transient fxtwitter 404/5xx responses up to 3 times."""
+    last: tuple[int, bytes] = (0, b"")
+    for _ in range(3):
+        status, body = x_reader.http_fetch(url)
+        last = (status, body)
+        if status == 200 or (status not in (404, 500, 502, 503, 504)):
+            return status, body
+    return last
+
+
 def ingest_timeline(
     conn: sqlite3.Connection,
     handle: str,
     *,
     tags: dict[str, AssetTags] | None = None,
     count: int = 20,
-    fetch: Callable[[str], str] | None = None,
+    fetch: Callable[[str], tuple[int, bytes]] | None = None,
     now: datetime | None = None,
 ) -> IngestResult:
     """Ingest one public X account timeline via vendored x_reader (no login)."""
@@ -108,8 +130,8 @@ def ingest_timeline(
     tag_map = tags if tags is not None else load_asset_tags()
     clean_handle = handle.lstrip("@").strip()
     key = f"user:{clean_handle.lower()}"
-    fetcher = fetch or x_reader.http_fetch
-    cutoff = (now - timedelta(hours=24)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    fetcher = fetch or _retrying_fetch
+    cutoff = (now - TIMELINE_LOOKBACK).strftime("%Y-%m-%dT%H:%M:%SZ")
 
     try:
         posts, problems = x_reader.read_timeline(fetcher, clean_handle, count, cutoff)
@@ -251,7 +273,7 @@ def classify_pending(
     client: LLMClient,
     *,
     caps: BudgetCaps = BudgetCaps(),
-    max_posts: int = 20,
+    max_posts: int = 40,
     now: datetime | None = None,
 ) -> tuple[int, str | None]:
     """Classify newly seen unclassified posts with the LLM. Returns (labeled_count, error_code)."""
@@ -435,8 +457,10 @@ def evaluate_all(
                     })
 
             classified_count = bull + bear + neutral
+            min_required = MIN_CLASSIFIED_TIMELINE if (latest and latest["source"] == "x_reader") else MIN_CLASSIFIED
+            effective_mentions = classified_count if (latest and latest["source"] == "x_reader") else mention_count
             abstain = source_abstain
-            if abstain is None and classified_count < MIN_CLASSIFIED:
+            if abstain is None and classified_count < min_required:
                 abstain = "NOT_ENOUGH_POSTS"
 
             if abstain is not None:
@@ -470,7 +494,7 @@ def evaluate_all(
                 "bull_share": bull_share,
                 "confidence": confidence,
                 "classified_count": classified_count,
-                "mention_count": mention_count,
+                "mention_count": effective_mentions,
                 "mention_rate": mention_rate,
                 "mention_zscore": mention_zscore,
                 "crowding_flag": crowding_flag,

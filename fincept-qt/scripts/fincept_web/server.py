@@ -13,6 +13,8 @@ import json
 import os
 import re
 import sys
+import threading
+import time
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -221,8 +223,36 @@ class FinceptWebHandler(BaseHTTPRequestHandler):
             conn.close()
 
 
+def _run_background_refresh(db_path: str | None, interval_s: int) -> None:
+    """Periodically ingest x-reader timelines and score signals in the background."""
+    time.sleep(2)
+    while True:
+        try:
+            conn = connect(db_path)
+            try:
+                tags = load_asset_tags()
+                accounts = x_engine.get_default_accounts()
+                for handle in accounts:
+                    x_engine.ingest_timeline(conn, handle, tags=tags, count=20)
+                client = LLMClient()
+                labeled, llm_err = x_engine.classify_pending(conn, client, caps=BudgetCaps())
+                x_engine.evaluate_all(conn, tags=tags, llm_error=llm_err)
+                sys.stderr.write(
+                    f"[fincept-web] auto-refresh complete: {len(accounts)} accounts, {labeled} labeled, llm_err={llm_err}\n"
+                )
+            finally:
+                conn.close()
+        except Exception as exc:
+            sys.stderr.write(f"[fincept-web] auto-refresh error: {exc}\n")
+        time.sleep(max(60, interval_s))
+
+
 def serve(host: str = "127.0.0.1", port: int = 8792, db_path: str | None = None) -> None:
     FinceptWebHandler.db_path = db_path
+    refresh_s = int(os.environ.get("FINCEPT_X_REFRESH_S", "900"))
+    if refresh_s > 0:
+        t = threading.Thread(target=_run_background_refresh, args=(db_path, refresh_s), daemon=True)
+        t.start()
     httpd = ThreadingHTTPServer((host, port), FinceptWebHandler)
     print(f"Fincept Terminal web dashboard listening on http://{host}:{port}", flush=True)
     try:

@@ -134,7 +134,7 @@
       <div class="row between" style="margin-bottom:10px">
         <div class="row">
           <strong style="font-size:13.5px">X.com Sentiment Board (4h &amp; 1d)</strong>
-          <input type="text" id="x-accounts" value="jvisserlabs" style="width:200px" placeholder="handles: jvisserlabs">
+          <input type="text" id="x-accounts" value="" style="width:320px" placeholder="comma-separated handles">
           <button class="btn primary" id="x-refresh-btn">Ingest &amp; Score (x-reader)</button>
           <button class="btn" id="x-reload-btn">Reload</button>
           <button class="btn warn" id="x-flag-btn">Flag Selected</button>
@@ -280,11 +280,13 @@ function renderXSummary(data) {
     const h4 = r.h4 || {};
     const d1 = r.d1 || {};
     const crowded = Boolean(h4.crowding_flag || d1.crowding_flag);
-    const abstain = h4.abstain_reason || d1.abstain_reason || ((!r.h4 && !r.d1) ? "NO_DATA" : "OK");
+    const abstain = (!r.h4 && !r.d1)
+      ? "NO_DATA"
+      : ((h4.abstain_reason && d1.abstain_reason) ? d1.abstain_reason : "OK");
     const pillCls = abstain === "OK" ? "ok" : (abstain === "NO_DATA" || abstain === "NOT_BUILT" ? "" : "warn");
     const bullBar = h4.bull_share == null ? "—" :
       `<span class="bar-mini"><span class="${h4.bull_share < 0.5 ? "bear" : ""}" style="width:${Math.round(h4.bull_share * 100)}%"></span></span>${fmtPct(h4.bull_share)}`;
-    const mentions = r.h4 ? `${h4.mention_count ?? 0} (${fmtZ(h4.mention_zscore)})` : "—";
+    const mentions = (r.d1 || r.h4) ? `${d1.mention_count ?? h4.mention_count ?? 0} (${fmtZ(d1.mention_zscore ?? h4.mention_zscore)})` : "—";
     const sel = selectedAsset === r.asset ? " selected" : "";
     return `<tr class="clickable${sel}" data-asset="${esc(r.asset)}">
       <td class="mono"><b>${esc(r.asset)}</b></td>
