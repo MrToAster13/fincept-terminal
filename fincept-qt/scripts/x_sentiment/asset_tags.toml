@@ -1,0 +1,180 @@
+# Code-only asset tags for X posts and headlines (spec "Agent 1: X sentiment",
+# Tagging, Q14). Agent 1 tags X posts with it and agent 3 tags headlines.
+#
+# Per asset:
+#   cashtags       matched case-insensitively as a whole cashtag ("$BTC" does
+#                  not match "$BTCUSD" or "US$BTC")
+#   aliases        unambiguous names, matched case-insensitively as whole words
+#   headline_aliases  optional names matched like aliases in RSS headlines
+#                  only. X tagging and the X search ignore them, so Q14 holds
+#                  for X. Each must be unambiguous in a market headline, so
+#                  plain "stellar", "link", "ada", "aster" and "ripple" stay out.
+#   exclude        phrases that reject the asset for a text when any of them
+#                  appears, matched like aliases ("digital gold" for gold)
+#   exclude_regex  optional regex excludes, case-insensitive
+#   headline_exclude, headline_exclude_regex  optional excludes like the two
+#                  above that apply to RSS headlines only, on top of them. X
+#                  tagging ignores them, so they never drop an X post.
+#   query_group    one X search shared by several assets (MGC and GOLD share
+#                  the gold query, so one gold post tags both)
+#   venue_proxy    true for proxy tags (the futures and GOLD): their X rows
+#                  carry venue_proxy=true
+#
+# An asset with no aliases is cashtag only on X. Q14 and the spec make U,
+# LINK, ADA, TRX, ASTER and QQQ cashtag only. Aliases marked "proposal" are
+# fill-ins. Cashtags, aliases, exclude and query_group mirror the [x] tables
+# in backend/config/assets.toml, and a test keeps the two equal.
+# headline_aliases and the headline excludes are not X tags, so they live
+# here only.
+
+[assets.BTC]
+cashtags = ["$BTC"]
+aliases = ["bitcoin"]
+exclude = []
+
+[assets.ETH]
+cashtags = ["$ETH"]
+aliases = ["ethereum"]
+exclude = []
+
+[assets.SOL]
+cashtags = ["$SOL"]
+aliases = ["solana"]
+exclude = []
+
+[assets.XRP]
+cashtags = ["$XRP"]
+aliases = []  # "ripple" also names the company (proposal)
+headline_aliases = ["xrp"]
+exclude = []
+
+[assets.BNB]
+cashtags = ["$BNB"]
+aliases = ["binance coin"]  # proposal
+headline_aliases = ["bnb"]
+exclude = []
+
+[assets.AAVE]
+cashtags = ["$AAVE"]
+aliases = ["aave"]  # proposal
+exclude = []
+
+[assets.XLM]
+cashtags = ["$XLM"]
+aliases = ["stellar lumens"]  # proposal
+headline_aliases = ["xlm", "stellar development foundation", "stellar network"]
+exclude = []
+
+[assets.CRO]
+cashtags = ["$CRO"]
+aliases = ["crypto.com coin"]  # proposal
+headline_aliases = ["cronos chain", "cronos network", "cro token"]
+exclude = []
+
+[assets.ASTER]
+cashtags = ["$ASTER"]  # cashtag only (Q14)
+aliases = []
+headline_aliases = ["aster dex", "asterdex", "aster token"]
+exclude = []
+
+[assets.TRX]
+cashtags = ["$TRX"]  # cashtag only (Q14)
+aliases = []
+headline_aliases = ["tron"]
+exclude = []
+headline_exclude = ["tron: ares", "tron ares", "tron: legacy", "tron legacy", "disney", "box office"]  # the films
+
+[assets.LINK]
+cashtags = ["$LINK"]  # cashtag only (Q14)
+aliases = []
+headline_aliases = ["chainlink"]
+exclude = []
+
+[assets.ADA]
+cashtags = ["$ADA"]  # cashtag only (Q14)
+aliases = []
+headline_aliases = ["cardano"]
+exclude = []
+
+[assets.MES]
+cashtags = ["$ES_F", "$SPX", "$SPY"]  # proxy tags
+aliases = []
+headline_aliases = ["s&p 500", "s&p500", "s&p futures", "e-mini s&p"]
+exclude = []
+# A single stock measured against the index is not index news.
+headline_exclude_regex = [
+    '\b(?:under|out)perform\w*\s+the\s+s&p\b',
+    '\b(?:beat|beats|beating|lag|lags|lagging|trail|trails|trailing|tracking)\s+the\s+s&p\b',
+]
+venue_proxy = true
+
+[assets.MGC]
+cashtags = ["$GC_F", "$GLD", "$XAUUSD"]  # proxy tags
+aliases = ["gold"]
+exclude = ["digital gold"]
+query_group = "gold"
+venue_proxy = true
+
+[assets.MCL]
+cashtags = ["$CL_F", "$USO"]  # proxy tags (proposal)
+aliases = ["crude oil"]
+exclude = []
+venue_proxy = true
+
+[assets.QI]
+cashtags = ["$SI_F", "$SLV", "$XAGUSD"]  # proxy tags (proposal)
+aliases = ["silver"]
+exclude = []
+venue_proxy = true
+
+[assets.DJI]
+cashtags = ["$DJI"]  # proposal: $DJI and "dow jones"
+aliases = ["dow jones"]
+exclude = []
+
+[assets.NVDA]
+cashtags = ["$NVDA"]
+aliases = ["nvidia"]
+exclude = []
+
+[assets.AMD]
+cashtags = ["$AMD"]
+aliases = ["advanced micro devices"]  # proposal
+exclude = []
+
+[assets.AAPL]
+cashtags = ["$AAPL"]
+aliases = []  # "apple" is ambiguous (proposal)
+exclude = []
+
+[assets.TSLA]
+cashtags = ["$TSLA"]
+aliases = ["tesla"]  # proposal
+exclude = []
+
+[assets.GME]
+cashtags = ["$GME"]
+aliases = ["gamestop"]  # proposal
+exclude = []
+
+[assets.ONDS]
+cashtags = ["$ONDS"]
+aliases = ["ondas"]  # proposal
+exclude = []
+
+[assets.U]
+cashtags = ["$U"]  # cashtag only (Q14)
+aliases = []
+exclude = []
+
+[assets.QQQ]
+cashtags = ["$QQQ"]  # cashtag only
+aliases = []
+exclude = []
+
+[assets.GOLD]
+cashtags = ["$GC_F", "$GLD", "$XAUUSD"]  # proxy tags, shared with MGC
+aliases = ["gold"]
+exclude = ["digital gold"]
+query_group = "gold"
+venue_proxy = true

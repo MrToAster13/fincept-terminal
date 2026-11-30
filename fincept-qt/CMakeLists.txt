@@ -2402,6 +2402,10 @@ set(SCREEN_SOURCES
     src/screens/polymarket/ExchangePresentation.cpp
     src/screens/polymarket/PolymarketOrderBlotter.cpp
 
+    # Custom screens: X.com Sentiment & Fundamental Analysis Agent Council
+    src/screens/x_sentiment/XSentimentScreen.cpp
+    src/screens/fundamental_council/FundamentalCouncilScreen.cpp
+
     # Alpha Arena
     src/screens/alpha_arena/AlphaArenaScreen.cpp
     src/screens/alpha_arena/EquityCurveWidget.cpp
@@ -3330,6 +3334,10 @@ set_source_files_properties(
     src/screens/polymarket/PolymarketStatusBar.cpp
     src/screens/polymarket/PredictionAccountDialog.cpp
     src/screens/polymarket/PolymarketOrderBlotter.cpp
+
+    # Custom screens: X.com Sentiment & Fundamental Analysis Agent Council
+    src/screens/x_sentiment/XSentimentScreen.cpp
+    src/screens/fundamental_council/FundamentalCouncilScreen.cpp
     src/screens/chat_mode/ChatAgentPanel.cpp
     src/screens/chat_mode/ChatModeScreen.cpp
     src/screens/chat_mode/ChatModeService.cpp

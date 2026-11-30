@@ -475,6 +475,18 @@ QWidget* EquityResearchScreen::build_title_bar() {
         EventBus::instance().publish("nav.switch_screen", {{"screen_id", QString("backtesting")}, {"exclusive", true}});
     });
 
+    // FUNDAMENTAL COUNCIL — opens the Fundamental Analysis Agent Council for this equity.
+    auto* council_btn = make_amber_btn();
+    council_btn->setText(tr("COUNCIL"));
+    council_btn->setToolTip(tr("Open Fundamental Analysis Agent Council for this symbol"));
+    connect(council_btn, &QPushButton::clicked, this, [this]() {
+        if (current_symbol_.isEmpty())
+            return;
+        EventBus::instance().publish(
+            "nav.open_symbol",
+            {{"screen_id", QStringLiteral("fundamental_council")}, {"symbol", current_symbol_}});
+    });
+
     csv_btn_ = make_amber_btn();
     connect(csv_btn_, &QPushButton::clicked, this, &EquityResearchScreen::on_download_csv_clicked);
 

@@ -805,6 +805,8 @@ QMenu* ToolBar::build_navigate_menu() {
 
     auto* res = add_sub(tr("Research & Intelligence"));
     nav(res, tr("Equity Research"), "equity_research");
+    nav(res, tr("Fundamental Council"), "fundamental_council");
+    nav(res, tr("X.com Sentiment"), "x_sentiment");
     nav(res, tr("Screener"), "screener"); // registered, but was in no browse surface
     nav(res, tr("Calendars"), "calendars");
     nav(res, tr("M&A Analytics"), "ma_analytics");

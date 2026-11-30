@@ -994,6 +994,11 @@ void WatchlistScreen::show_stock_menu(const QPoint& pos) {
     if (syms.size() == 1) {
         connect(menu->addAction(tr("Open in Equity Research")), &QAction::triggered, this,
                 [this, symbol]() { open_symbol_in(QStringLiteral("equity_research"), symbol); });
+        connect(menu->addAction(tr("Open in X.com Sentiment")), &QAction::triggered, this,
+                [this, symbol]() { open_symbol_in(QStringLiteral("x_sentiment"), symbol); });
+        if (asset == QLatin1String("equity"))
+            connect(menu->addAction(tr("Open in Fundamental Council")), &QAction::triggered, this,
+                    [this, symbol]() { open_symbol_in(QStringLiteral("fundamental_council"), symbol); });
         // Indices, FX and futures / crypto pairs are not broker-tradable equities.
         if (asset == QLatin1String("equity"))
             connect(menu->addAction(tr("Open in Equity Trading")), &QAction::triggered, this,

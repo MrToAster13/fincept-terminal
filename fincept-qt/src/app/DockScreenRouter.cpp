@@ -74,6 +74,8 @@ QString DockScreenRouter::title_for_id(const QString& id) {
         {"gov_data", QT_TRANSLATE_NOOP("fincept::DockScreenRouter", "Gov Data")},
         {"maritime", QT_TRANSLATE_NOOP("fincept::DockScreenRouter", "Maritime")},
         {"polymarket", QT_TRANSLATE_NOOP("fincept::DockScreenRouter", "Prediction Markets")},
+        {"x_sentiment", QT_TRANSLATE_NOOP("fincept::DockScreenRouter", "X.com Sentiment")},
+        {"fundamental_council", QT_TRANSLATE_NOOP("fincept::DockScreenRouter", "Fundamental Council")},
         {"relationship_map", QT_TRANSLATE_NOOP("fincept::DockScreenRouter", "Relationship Map")},
         {"derivatives", QT_TRANSLATE_NOOP("fincept::DockScreenRouter", "Derivatives")},
         {"fno", QT_TRANSLATE_NOOP("fincept::DockScreenRouter", "F&O")},
