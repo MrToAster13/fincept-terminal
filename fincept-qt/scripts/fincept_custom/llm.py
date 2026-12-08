@@ -1,7 +1,8 @@
 """Multi-provider LLM client with SQLite spend caps for custom Fincept modules.
 
 Supports:
-- `claude_cli`: invokes `claude -p` (subscription login, $0 API cost)
+- `claude_cli`: invokes `claude -p` on a cheap model with no user settings,
+  MCP servers or tools, and records the CLI's reported cost
 - `anthropic_api`: calls Anthropic Messages API via `ANTHROPIC_API_KEY`
 - `openai_compatible`: calls OpenAI, OpenRouter, Groq, DeepSeek, or local Ollama
   via `OPENAI_API_KEY` / `OPENAI_BASE_URL` (or `OLLAMA_HOST`)
@@ -48,6 +49,13 @@ class LLMReply:
 class BudgetCaps:
     day_usd: float = 5.0
     month_usd: float = 50.0
+
+
+DEFAULT_CLAUDE_CLI_MODEL = "claude-haiku-5-5"
+CLAUDE_CLI_EFFORTS = frozenset({"low", "medium", "high", "xhigh", "max"})
+# Haiku-class list rates (USD per token), used only when the CLI reports no cost.
+EST_INPUT_USD = 1.0 / 1_000_000
+EST_OUTPUT_USD = 5.0 / 1_000_000
 
 
 def ensure_usage_table(conn: sqlite3.Connection) -> None:
@@ -174,27 +182,69 @@ class LLMClient:
     ) -> LLMReply:
         backend = self.resolve_backend()
         if backend == "claude_cli":
-            return self._call_claude_cli(system, user, schema=schema)
+            return self._call_claude_cli(system, user, schema=schema, effort=effort)
         if backend == "anthropic_api":
             return self._call_anthropic_api(system, user, schema=schema)
         if backend == "openai_compatible":
             return self._call_openai_compatible(system, user, schema=schema)
         raise LLMError("No LLM backend configured (set ANTHROPIC_API_KEY, OPENAI_API_KEY, OLLAMA_HOST, or install claude CLI)")
 
-    def _call_claude_cli(self, system: str, user: str, *, schema: dict[str, Any] | None) -> LLMReply:
+    def _call_claude_cli(
+        self, system: str, user: str, *, schema: dict[str, Any] | None, effort: str
+    ) -> LLMReply:
         claude = os.environ.get("FINCEPT_CLAUDE_CLI", "claude")
         if claude.lower() == "off" or not shutil.which(claude):
             raise LLMError("claude CLI not available")
         prompt = f"{system}\n\n{user}"
         if schema is not None:
             prompt += "\n\nRespond ONLY with valid JSON matching this schema:\n" + json.dumps(schema)
-        cmd = [claude, "-p", prompt]
-        if self.model:
-            cmd.extend(["--model", self.model])
+        model = self.model or DEFAULT_CLAUDE_CLI_MODEL
+        cmd = [
+            claude, "-p", prompt,
+            "--model", model,
+            "--setting-sources", "",
+            "--strict-mcp-config",
+            "--tools", "",
+            "--output-format", "json",
+        ]
+        if effort in CLAUDE_CLI_EFFORTS:
+            cmd.extend(["--effort", effort])
         proc = subprocess.run(cmd, capture_output=True, text=True, timeout=self.timeout_s, check=False)
-        if proc.returncode != 0:
-            raise LLMError(f"claude CLI exited {proc.returncode}: {proc.stderr.strip()[:300]}")
-        return LLMReply(text=proc.stdout.strip(), provider="claude_cli", model=self.model or "claude-cli", cost_usd=0.0)
+        out = proc.stdout.strip()
+        try:
+            data = json.loads(out)
+        except ValueError:
+            data = None
+        if not (isinstance(data, dict) and data.get("type") == "result"):
+            data = None
+        if proc.returncode != 0 or (data is not None and data.get("is_error")):
+            detail = proc.stderr.strip() or str((data or {}).get("result") or "")
+            raise LLMError(f"claude CLI exited {proc.returncode}: {detail[:300]}")
+
+        if data is None:
+            text, usage, cost = out, {}, None
+        else:
+            text = str(data.get("result") or "").strip()
+            usage = data.get("usage") or {}
+            cost = data.get("total_cost_usd")
+        in_tok = sum(
+            int(usage.get(k) or 0)
+            for k in ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")
+        )
+        out_tok = int(usage.get("output_tokens") or 0)
+        if isinstance(cost, bool) or not isinstance(cost, (int, float)) or cost <= 0:
+            cost = (
+                (in_tok or len(prompt) // 4 or 1) * EST_INPUT_USD
+                + (out_tok or len(text) // 4) * EST_OUTPUT_USD
+            )
+        return LLMReply(
+            text=text,
+            provider="claude_cli",
+            model=model,
+            input_tokens=in_tok,
+            output_tokens=out_tok,
+            cost_usd=float(cost),
+        )
 
     def _call_anthropic_api(self, system: str, user: str, *, schema: dict[str, Any] | None) -> LLMReply:
         api_key = os.environ.get("ANTHROPIC_API_KEY", "")
